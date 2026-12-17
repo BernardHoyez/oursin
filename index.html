@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Oursin — contour d'un fossile</title>
+<meta name="theme-color" content="#0d1316">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Oursin</h1><span>contour d'un fossile · coordonnées en mm</span></header>
+<nav id="steps"></nav>
+<div id="app">
+  <section id="viewer" hidden>
+    <div id="wrap">
+      <canvas id="cv"></canvas>
+      <div id="viewBtns"><button id="zin" aria-label="Zoom +">+</button><button id="zout" aria-label="Zoom −">−</button><button id="zfit" aria-label="Ajuster">⤢</button></div>
+      <div id="hint"></div>
+    </div>
+  </section>
+  <section id="panel">
+    <div id="panelBody">
+
+      <div class="step" data-step="1">
+        <h2>1 · Photo</h2>
+        <p class="dim">Photographiez le fossile vu de dessus, avec une règle graduée au millimètre posée dans le même plan, bien visible.</p>
+        <label class="btn primary big">📷 Choisir ou prendre une photo<input type="file" id="file" accept="image/*" hidden></label>
+        <p class="dim" id="fileInfo"></p>
+      </div>
+
+      <div class="step" data-step="2" hidden>
+        <h2>2 · Échelle</h2>
+        <p class="dim">Touchez deux graduations éloignées de la règle (zoomez avec deux doigts ; les points se déplacent au doigt), puis indiquez la distance réelle entre elles.</p>
+        <div class="row"><label for="calMm">Distance réelle</label><input type="number" id="calMm" value="50" min="0.1" step="0.1" inputmode="decimal"> mm</div>
+        <div class="info" id="calInfo">Aucun point placé.</div>
+        <button id="calReset">Effacer les points</button>
+      </div>
+
+      <div class="step" data-step="3" hidden>
+        <h2>3 · Contour externe</h2>
+        <p class="dim">Touchez le fossile pour le désigner. Réglez au besoin ; les poignées jaunes (tirées vers l'intérieur ou l'extérieur) retouchent le contour à la main.</p>
+        <div class="row"><label for="thr">Seuil</label><input type="range" id="thr" min="20" max="240" step="1"><output id="thrV"></output></div>
+        <div class="row"><label></label><button id="otsu">Seuil auto</button><label style="min-width:0"><input type="checkbox" id="inv"> fossile plus clair que le fond</label></div>
+        <div class="row"><label for="openR">Nettoyage</label><input type="range" id="openR" min="0" max="15" step="1"><output id="openV"></output></div>
+        <div class="row"><label for="closeR">Comblement</label><input type="range" id="closeR" min="0" max="80" step="1"><output id="closeV"></output></div>
+        <div class="row"><label for="polR">Lissage polaire</label><input type="range" id="polR" min="0" max="40" step="1"><output id="polV"></output></div>
+        <div class="info" id="segInfo"></div>
+      </div>
+
+      <div class="step" data-step="4" hidden>
+        <h2>4 · Axe de symétrie (axe y)</h2>
+        <p class="dim">L'origine est l'intersection du contour et de l'axe y, du côté opposé à la flèche y.</p>
+        <div class="row" id="cands"></div>
+        <div class="row"><button id="manualBtn">✋ Pointer l'axe (2 points : origine puis pôle opposé)</button></div>
+        <div class="row"><label for="rot">Rotation</label><input type="range" id="rot" step="0.05"><output id="rotV"></output></div>
+        <div class="row"><label></label><button data-nudge="rot:-0.1">−0,1°</button><button data-nudge="rot:0.1">+0,1°</button></div>
+        <div class="row"><label for="off">Décalage</label><input type="range" id="off" step="0.05"><output id="offV"></output></div>
+        <div class="row"><label></label><button data-nudge="off:-0.1">−0,1 mm</button><button data-nudge="off:0.1">+0,1 mm</button></div>
+        <div class="row"><button id="flip">⇅ Inverser le sens (origine à l'autre extrémité)</button></div>
+        <div class="info" id="axInfo"></div>
+      </div>
+
+      <div class="step" data-step="5" hidden>
+        <h2>5 · Coordonnées et dessin</h2>
+        <div class="row"><label for="nHalf">Points / demi-contour</label><input type="number" id="nHalf" value="50" min="5" max="400"></div>
+        <div class="row"><label style="min-width:0"><input type="checkbox" id="halfOnly"> demi-contour seul (côté x&gt;0)</label></div>
+        <div class="row"><label style="min-width:0"><input type="checkbox" id="closeLoop"> répéter l'origine en fin de liste</label></div>
+        <div class="row"><label for="decSel">Décimale CSV</label><select id="decSel"><option value=".">point</option><option value=",">virgule</option></select></div>
+        <div class="row"><label for="spName">Échantillon</label><input type="text" id="spName" placeholder="nom ou numéro (facultatif)"></div>
+        <canvas id="plot"></canvas>
+        <div class="info" id="resInfo"></div>
+        <div class="actions"><button class="ok" id="validate">✔ Valider et enregistrer</button><button class="ko" id="refuse">✖ Refuser</button></div>
+        <div class="row" id="extra" hidden><button id="dlJson">JSON (métadonnées)</button><button id="dlPng">PNG du dessin</button><button id="dlCsv">CSV à nouveau</button></div>
+        <div class="tw"><table><thead><tr><th>n</th><th>x (mm)</th><th>y (mm)</th></tr></thead><tbody id="tbody"></tbody></table></div>
+      </div>
+
+    </div>
+    <div id="nav"><button id="prev">← Retour</button><button id="next" class="primary">Suivant →</button></div>
+  </section>
+</div>
+<div id="toast"></div>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
