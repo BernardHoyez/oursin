@@ -1,6 +1,6 @@
 /* Service worker « brise-cache » — oursin.
    À chaque livraison touchant un fichier statique : incrémenter le suffixe -vN ci-dessous. */
-const CACHE_NAME = 'oursin-cache-v1';
+const CACHE_NAME = 'oursin-cache-v2';
 const PRECACHE_ASSETS = [
   './',
   './index.html',

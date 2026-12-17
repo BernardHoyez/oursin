@@ -10,7 +10,7 @@
   const S = {
     step: 1, img: null, W: 0, H: 0, blur: null, otsu: 128,
     calib: { pts: [], mm: 50 },
-    seg: { thr: 128, invert: false, openR: 3, closeR: 35, polR: 20, seed: null },
+    seg: { thr: 128, invert: false, openR: 3, closeR: 35, polR: 20, snap: true, seed: null },
     mask: null, polar: null, contour: null, axisDirty: true,
     samples: null, cands: [], candIdx: 0, axis: null, prof: null, sym: 0,
     manual: { active: false, pts: [] },
@@ -83,7 +83,7 @@
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, W, H);
       const gray = O.toGray(g.getImageData(0, 0, W, H).data, W * H);
-      S.img = c; S.W = W; S.H = H; S.blur = O.boxBlur(gray, W, H, 2); S.otsu = O.otsu(S.blur, W * H);
+      S.img = c; S.W = W; S.H = H; S.blur = O.boxBlur(gray, W, H, 2); S.blur1 = O.boxBlur(gray, W, H, 1); S.otsu = O.otsu(S.blur, W * H);
       S.calib.pts = []; S.seg.seed = null; S.seg.thr = Math.max(20, S.otsu - 10);
       S.mask = S.polar = S.contour = S.axis = S.prof = null; S.axisDirty = true; S.manual = { active: false, pts: [] };
       S.needFit = true; S.validated = false;
@@ -191,7 +191,7 @@
   /* ---------- étape 3 : segmentation ---------- */
   const segIds = { thr: 'thr', openR: 'openR', closeR: 'closeR', polR: 'polR' };
   function syncSegUI() {
-    $('#thr').value = S.seg.thr; $('#thrV').textContent = S.seg.thr; $('#inv').checked = S.seg.invert;
+    $('#thr').value = S.seg.thr; $('#thrV').textContent = S.seg.thr; $('#inv').checked = S.seg.invert; $('#snap').checked = S.seg.snap;
     $('#openR').value = S.seg.openR; $('#openV').textContent = S.seg.openR;
     $('#closeR').value = S.seg.closeR; $('#closeV').textContent = S.seg.closeR;
     $('#polR').value = S.seg.polR; $('#polV').textContent = S.seg.polR + '°';
@@ -201,6 +201,7 @@
   Object.entries(segIds).forEach(([k, id]) => $('#' + id).addEventListener('input', (e) => {
     S.seg[k] = +e.target.value; syncSegUI(); scheduleSeg();
   }));
+  $('#snap').addEventListener('change', (e) => { S.seg.snap = e.target.checked; runSeg(); });
   $('#inv').addEventListener('change', (e) => { S.seg.invert = e.target.checked; runSeg(); });
   $('#otsu').onclick = () => { S.seg.thr = Math.max(20, S.otsu - 10); syncSegUI(); runSeg(); };
 
@@ -208,7 +209,8 @@
     if (!S.img) return;
     const o = S.seg;
     const mask = O.segment(S.blur, S.W, S.H, { thr: o.thr, invert: o.invert, openR: o.openR, closeR: o.closeR, seed: o.seed });
-    const P = mask && O.polarClean(mask, S.W, S.H, o.polR);
+    let P = mask && O.polarClean(mask, S.W, S.H, o.polR);
+    if (P && o.snap) P = O.snapEdges(P, S.blur1, S.W, S.H, 70, Math.max(8, Math.round(o.polR * 0.6)), o.invert);
     if (!P) { S.polar = S.contour = null; $('#segInfo').textContent = 'Aucun objet détecté — ajustez le seuil.'; renderNav(); requestDraw(); return; }
     S.polar = P; S.contour = P.pts; S.axisDirty = true; S.axis = S.prof = null; S.cands = []; S.manual = { active: false, pts: [] };
     S.validated = false; updateSegInfo(); renderNav(); requestDraw();

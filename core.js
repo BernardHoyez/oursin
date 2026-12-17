@@ -239,6 +239,34 @@
     return { pts, r: smooth(radii(cx, cy), k), cx, cy, NA };
   };
 
+
+  /* Anti-ombre : recale chaque rayon sur le bord le plus net (plus fort gradient) dans une bande
+     [r-band ; r+margin] autour du contour courant. L'ombre est diffuse, le bord du fossile est net. */
+  O.snapEdges = function (P, gray, w, h, band, halfDeg, invert) {
+    const NA = P.NA, r2 = new Float32Array(NA), at = (x, y) => {
+      const xi = Math.min(w - 1, Math.max(0, Math.round(x))), yi = Math.min(h - 1, Math.max(0, Math.round(y)));
+      return gray[yi * w + xi];
+    };
+    for (let a = 0; a < NA; a++) {
+      const th = a * 2 * Math.PI / NA, c = Math.cos(th), s = Math.sin(th), r0 = P.r[a];
+      let best = -1e9, br = r0;
+      for (let r = Math.max(6, r0 - band); r <= r0 + 6; r += 1) {
+        const out = (at(P.cx + (r + 3) * c, P.cy + (r + 3) * s) + at(P.cx + (r + 5) * c, P.cy + (r + 5) * s)) / 2;
+        const inn = (at(P.cx + (r - 3) * c, P.cy + (r - 3) * s) + at(P.cx + (r - 5) * c, P.cy + (r - 5) * s)) / 2;
+        const g = invert ? inn - out : out - inn;
+        if (g > best) { best = g; br = r; }
+      }
+      r2[a] = best > 8 ? br : r0;
+    }
+    const k = Math.round(halfDeg * NA / 360), out = new Float32Array(NA), win = new Float32Array(2 * k + 1);
+    for (let a = 0; a < NA; a++) {
+      if (k <= 0) { out[a] = r2[a]; continue; }
+      for (let j = -k; j <= k; j++) win[j + k] = r2[(a + j + NA) % NA];
+      out[a] = Float32Array.from(win).sort()[k];
+    }
+    return { pts: O.polarToPts(out, P.cx, P.cy), r: out, cx: P.cx, cy: P.cy, NA };
+  };
+
   O.polarToPts = function (r, cx, cy) {
     const NA = r.length;
     return Array.from(r, (v, a) => [cx + v * Math.cos(a * 2 * Math.PI / NA), cy + v * Math.sin(a * 2 * Math.PI / NA)]);
